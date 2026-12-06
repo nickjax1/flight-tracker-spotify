@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Flight Tracker · Spotify</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1115;color:#ecebe6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;box-sizing:border-box}
+  main{max-width:360px;text-align:center}
+  h1{font-size:22px;margin:0 0 8px}
+  p{color:#9aa0a8;margin:0 0 20px}
+  a{display:inline-block;background:#1ed760;color:#06240f;font-weight:600;text-decoration:none;padding:12px 20px;border-radius:12px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="h">Connecting Spotify…</h1>
+  <p id="msg">Taking you back to your Flight Tracker.</p>
+  <a id="go" hidden>Back to the display</a>
+</main>
+<script>
+// Spotify sends people here after they sign in. This page passes the one-time code straight
+// back to the Flight Tracker on the home network. Nothing is stored or sent anywhere else.
+(function () {
+  var q = new URLSearchParams(location.search), h = document.getElementById('h'),
+      msg = document.getElementById('msg'), go = document.getElementById('go');
+  history.replaceState(null, '', location.pathname); // keep the code out of browser history
+  function fail(text, back) {
+    h.textContent = 'Couldn’t connect Spotify'; msg.textContent = text;
+    if (back) { go.href = back; go.hidden = false; }
+  }
+  var ip = '';
+  try {
+    var st = JSON.parse(atob((q.get('state') || '').replace(/-/g, '+').replace(/_/g, '/')));
+    ip = String(st.ip || '');
+  } catch (e) {}
+  // Only ever send people to a display on their own home network.
+  var local = /^(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|[a-z0-9-]{1,63}\.local)$/i;
+  if (!local.test(ip)) { fail('Start from the Spotify section of your display’s settings page.'); return; }
+  var home = 'http://' + ip + '/';
+  if (q.get('error')) {
+    fail(q.get('error') === 'access_denied' ? 'Spotify access wasn’t allowed. You can try again from the settings page.' : 'Spotify said: ' + q.get('error'), home);
+    return;
+  }
+  if (!q.get('code')) { fail('Start from the Spotify section of your display’s settings page.', home); return; }
+  var url = home + 'spotify/callback?' + new URLSearchParams({ code: q.get('code'), state: q.get('state') });
+  go.href = url; go.hidden = false;
+  location.replace(url);
+})();
+</script>
+</body>
+</html>
